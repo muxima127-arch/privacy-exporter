@@ -259,7 +259,7 @@ table blocking the export (and leaving no output file), stale policy entries, re
 mismatches, type problems, overwrite protection, leak, join and row count detection in
 `verify`, key validation and CLI exit codes.
 
-Results from the last local run are in the final section below.
+Results of the last local run are under [Verification status](#verification-status).
 
 ## Which integrations are real and which are mocked
 
@@ -271,8 +271,13 @@ Nothing is mocked. There is no PostgreSQL support, so no PostgreSQL tests exist.
 Run locally on macOS arm64, Python 3.12.13, duckdb 2.0.1, ruff 0.17.6, mypy and pytest 9.2.0
 from `uv.lock`:
 
-- ruff check, ruff format --check, mypy (strict, `src`), pytest: see the commit history for
-  the final numbers; the last full run is reported in the hand-off.
+After deleting `.venv` and reinstalling with `uv sync --locked`:
+
+- `ruff check .`: all checks passed.
+- `ruff format --check .`: 19 files already formatted.
+- `mypy` (strict, `src`): no issues found in 9 source files.
+- `pytest -q`: 50 passed in 2.53s.
+- The demo (export + verify, with a throwaway synthetic key): 6/6 checks passed.
 - The commands in the demo sections above were run and the output pasted is real.
 
 NOT run yet (PENDING):
