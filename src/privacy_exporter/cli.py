@@ -101,9 +101,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_USAGE
     except (duckdb.Error, OSError) as exc:
         # A missing, corrupt or unwritable database is a usage error (3), not a failed
-        # verification (1). Only the first line is shown, so no traceback and no long paths.
-        first = (str(exc).splitlines() or [type(exc).__name__])[0]
-        print(f"error: cannot use database file: {first}", file=sys.stderr)
+        # verification (1). The engine message is not printed because it contains full paths.
+        print(
+            f"error: cannot use a database file ({type(exc).__name__}): check that the --db and "
+            "--out paths exist, are DuckDB files and are readable or writable",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
 

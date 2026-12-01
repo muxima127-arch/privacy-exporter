@@ -108,6 +108,7 @@ def test_missing_output_file_exits_3_without_traceback(tmp_path, capsys):
     err = capsys.readouterr().err
     assert code == 3
     assert "Traceback" not in err and err.startswith("error:")
+    assert str(tmp_path) not in err
 
 
 def test_corrupt_source_exits_3(tmp_path, capsys):
