@@ -287,7 +287,7 @@ After deleting `.venv` and reinstalling with `uv sync --locked`:
 - `ruff check .`: all checks passed.
 - `ruff format --check .`: 19 files already formatted.
 - `mypy` (strict, `src`): no issues found in 9 source files.
-- `pytest -q`: 50 passed in 2.53s.
+- `pytest -q`: 60 passed in 3.39s.
 - The demo (export + verify, with a throwaway synthetic key): 6/6 checks passed.
 - The commands in the demo sections above were run and the output pasted is real.
 
