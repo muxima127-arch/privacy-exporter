@@ -1,0 +1,27 @@
+# Per-column rules for demo/work/shop.duckdb (synthetic data).
+# Every column of every table needs a rule. A missing one blocks the export.
+
+[settings]
+pseudonym_length = 16
+
+# Joins that must keep working after masking. Both ends must use the same rule.
+[[relations]]
+child = "orders.customer_id"
+parent = "customers.customer_id"
+
+[tables.customers.columns]
+customer_id = { rule = "pseudonym", namespace = "customer", prefix = "cus_" }
+full_name   = { rule = "drop" }
+email       = { rule = "email" }
+phone       = { rule = "null" }
+birth_date  = { rule = "year_only" }
+national_id = { rule = "mask_tail", keep_last = 2 }
+city        = { rule = "keep" }
+
+[tables.orders.columns]
+order_id         = { rule = "pseudonym", namespace = "order", prefix = "ord_" }
+customer_id      = { rule = "pseudonym", namespace = "customer", prefix = "cus_" }
+amount           = { rule = "keep" }
+status           = { rule = "keep" }
+shipping_address = { rule = "constant", value = "REDACTED" }
+note             = { rule = "keep" }
