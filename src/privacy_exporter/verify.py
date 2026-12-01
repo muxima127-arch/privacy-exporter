@@ -120,8 +120,15 @@ def _collisions(
             if rule.kind not in {"pseudonym", "email"}:
                 continue
             n += 1
-            q = f"SELECT count(DISTINCT {qident(col)}) FROM {qident(table)}"
-            a, b = _count(src, q), _count(out, q)
+            qo = f"SELECT count(DISTINCT {qident(col)}) FROM {qident(table)}"
+            # The email rule trims and lower-cases before hashing, so originals that differ
+            # only in case or surrounding whitespace map to one pseudonym on purpose.
+            qs = (
+                f"SELECT count(DISTINCT lower(trim({qident(col)}))) FROM {qident(table)}"
+                if rule.kind == "email"
+                else qo
+            )
+            a, b = _count(src, qs), _count(out, qo)
             if a != b:
                 bad.append(f"{table}.{col}: {a} distinct originals became {b} distinct pseudonyms")
     return [Check(f"no pseudonym collisions ({n} columns)", not bad, "; ".join(bad))]

@@ -43,12 +43,13 @@ privacy-exporter export  --db SRC --policy POLICY --out OUT [--csv-dir DIR] [--k
 privacy-exporter verify  --db SRC --policy POLICY --out OUT [--csv-dir DIR] [--min-len N]
 ```
 
-Exit codes: 0 ok, 1 verification failed, 2 export blocked by the policy, 3 key, policy or
-usage error.
+Exit codes: 0 ok, 1 verification failed, 2 export blocked by the policy, 3 key, policy,
+usage or database file error (missing, corrupt or unwritable file; no traceback).
 
 The key comes from the `PRIVACY_EXPORTER_KEY` environment variable (or `--key-file`). It is
 never read from the policy, never passed as a command line argument and never written to the
-output. Minimum 16 characters. `.env.example` shows the variable name with a placeholder.
+output. Minimum 16 characters. With `--key-file` the tool does not check the file's
+permissions: keep it readable by you only (for example `chmod 600`). `.env.example` shows the variable name with a placeholder.
 
 ### Rules
 
@@ -65,8 +66,12 @@ output. Minimum 16 characters. `.env.example` shows the variable name with a pla
 
 NULL stays NULL for `pseudonym`, `email`, `mask_tail` and `year_only`, so an order without a
 customer stays an order without a customer. Columns named in `[[relations]]` must both be
-`keep`, or both `pseudonym` with the same `namespace`; anything else is blocked because it
-would break the join.
+`keep`, or both `pseudonym` with the same `namespace` and the same `prefix`; anything else
+is blocked by `check` and `export` because it would break the join. Joins work only under
+that condition. `verify` also compares join results on both copies.
+
+The `email` rule lower-cases and trims before hashing, so two source addresses that differ
+only in case or spaces become one pseudonym. `verify` counts them as one original.
 
 ## Reproducible example (synthetic data)
 
@@ -239,6 +244,11 @@ Trade-off accepted:
   Other schemas block the export. Primary keys, foreign key constraints, indexes and
   sequences are not recreated in the copy; relations are checked through the policy's
   `[[relations]]` instead.
+- CSV output is not protected against spreadsheet formula injection: a kept text value that
+  starts with `=`, `+`, `-` or `@` is written as is and can run as a formula when opened in a
+  spreadsheet. Drop or mask such columns, or do not open the CSV in a spreadsheet.
+- Table names are used as CSV file names; a table name with a path separator blocks the export
+  when `--csv-dir` is given.
 - `pseudonym` columns become VARCHAR in the output, so code that expects INTEGER ids needs
   adjusting.
 - The whole source is read through Python in batches of 5000 rows. It is meant for test-sized
@@ -257,7 +267,8 @@ Tests are offline and use only synthetic data and a synthetic test key. They cov
 successful export with joins and NULL foreign keys, determinism per key, a new column or
 table blocking the export (and leaving no output file), stale policy entries, relation
 mismatches, type problems, overwrite protection, leak, join and row count detection in
-`verify`, key validation and CLI exit codes.
+`verify`, key validation (including `--key-file`), a known-answer test for the HMAC construction, CSV
+file name checks and CLI exit codes (including missing or corrupt database files).
 
 Results of the last local run are under [Verification status](#verification-status).
 

@@ -129,3 +129,34 @@ def test_csv_files_written(source_db, policy, tmp_path):
     res = export(source_db, tmp_path / "o.duckdb", policy, KEY, csv_dir=tmp_path / "csv")
     assert sorted(p.name for p in res.csv_files) == ["customers.csv", "orders.csv"]
     assert "customer_id" in (tmp_path / "csv" / "orders.csv").read_text()
+
+
+def test_relation_with_same_namespace_but_different_prefix_blocks(source_db, tmp_path):
+    data = copy.deepcopy(POLICY_DICT)
+    data["tables"]["customers"]["columns"]["customer_id"]["prefix"] = "cus_"
+    data["tables"]["orders"]["columns"]["customer_id"]["prefix"] = "c_"
+    out = tmp_path / "o.duckdb"
+    with pytest.raises(PolicyViolation, match="prefix"):
+        export(source_db, out, parse_policy(data), KEY)
+    assert not out.exists()
+
+
+def test_relation_with_same_namespace_and_same_prefix_is_accepted(source_db, tmp_path):
+    data = copy.deepcopy(POLICY_DICT)
+    for t in ("customers", "orders"):
+        data["tables"][t]["columns"]["customer_id"]["prefix"] = "cus_"
+    export(source_db, tmp_path / "o.duckdb", parse_policy(data), KEY)
+
+
+def test_table_name_cannot_escape_csv_dir(tmp_path):
+    src = tmp_path / "s.duckdb"
+    con = duckdb.connect(str(src))
+    con.execute('CREATE TABLE "../escape" (a VARCHAR)')
+    con.close()
+    pol = parse_policy({"tables": {"../escape": {"columns": {"a": {"rule": "keep"}}}}})
+    csv_dir = tmp_path / "work" / "csv"
+    out = tmp_path / "o.duckdb"
+    with pytest.raises(PrivacyExporterError, match="table name"):
+        export(src, out, pol, KEY, csv_dir=csv_dir)
+    assert not out.exists()
+    assert not (tmp_path / "work" / "escape.csv").exists()

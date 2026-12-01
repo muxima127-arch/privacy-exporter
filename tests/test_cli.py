@@ -99,3 +99,60 @@ def test_version(flag, capsys):
     with pytest.raises(SystemExit) as e:
         main([flag])
     assert e.value.code == 0
+
+
+def test_missing_output_file_exits_3_without_traceback(tmp_path, capsys):
+    src = tmp_path / "shop.duckdb"
+    build(src)
+    code = run("verify", "--db", src, "--policy", DEMO_POLICY, "--out", tmp_path / "nope.duckdb")
+    err = capsys.readouterr().err
+    assert code == 3
+    assert "Traceback" not in err and err.startswith("error:")
+
+
+def test_corrupt_source_exits_3(tmp_path, capsys):
+    bad = tmp_path / "bad.duckdb"
+    bad.write_text("not a database", encoding="utf-8")
+    assert run("check", "--db", bad, "--policy", DEMO_POLICY) == 3
+    assert "Traceback" not in capsys.readouterr().err
+
+
+def test_output_dir_missing_exits_3(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv(KEY_ENV, "synthetic-test-key-for-ci-0001")
+    src = tmp_path / "shop.duckdb"
+    build(src)
+    out = tmp_path / "no_such_dir" / "o.duckdb"
+    assert run("export", "--db", src, "--policy", DEMO_POLICY, "--out", out) == 3
+    assert "Traceback" not in capsys.readouterr().err
+
+
+def test_key_file_option_works_and_gives_same_result_as_env(tmp_path, monkeypatch):
+    monkeypatch.delenv(KEY_ENV, raising=False)
+    keyfile = tmp_path / "key.txt"
+    keyfile.write_text("synthetic-test-key-for-ci-0001\n", encoding="utf-8")
+    src = tmp_path / "shop.duckdb"
+    build(src)
+    a, b = tmp_path / "a.duckdb", tmp_path / "b.duckdb"
+    assert (
+        run("export", "--db", src, "--policy", DEMO_POLICY, "--out", a, "--key-file", keyfile) == 0
+    )
+    monkeypatch.setenv(KEY_ENV, "synthetic-test-key-for-ci-0001")
+    assert run("export", "--db", src, "--policy", DEMO_POLICY, "--out", b) == 0
+    q = "SELECT customer_id FROM customers ORDER BY 1"
+    ra = duckdb.connect(str(a), read_only=True).execute(q).fetchall()
+    rb = duckdb.connect(str(b), read_only=True).execute(q).fetchall()
+    assert ra == rb and ra
+
+
+def test_short_key_in_key_file_exits_3(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv(KEY_ENV, raising=False)
+    keyfile = tmp_path / "key.txt"
+    keyfile.write_text("short", encoding="utf-8")
+    src = tmp_path / "shop.duckdb"
+    build(src)
+    code = run(
+        "export", "--db", src, "--policy", DEMO_POLICY, "--out", tmp_path / "o.duckdb",
+        "--key-file", keyfile,
+    )  # fmt: skip
+    assert code == 3
+    assert "too short" in capsys.readouterr().err

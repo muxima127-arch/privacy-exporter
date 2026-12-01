@@ -64,6 +64,9 @@ def export(
     try:
         schema, result.notes = read_schema(src)
         ensure_covered(schema, policy, other_schemas(src))
+        if csv_dir is not None:
+            for table in schema:
+                _check_csv_name(table)
 
         dst = duckdb.connect(str(tmp))
         try:
@@ -104,7 +107,16 @@ def export(
     return result
 
 
+def _check_csv_name(table: str) -> None:
+    if table in {".", ".."} or Path(table).name != table or "\\" in table or "\0" in table:
+        raise PrivacyExporterError(
+            f"table name {table!r} cannot be used as a CSV file name; export without --csv-dir"
+        )
+
+
 def write_csv(db: Path, csv_dir: Path, tables: list[str]) -> list[Path]:
+    for table in tables:
+        _check_csv_name(table)
     csv_dir.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db), read_only=True)
     paths: list[Path] = []

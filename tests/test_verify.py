@@ -80,3 +80,18 @@ def test_short_values_are_reported_as_not_scanned(source_db, policy, tmp_path):
     export(source_db, out2, policy, KEY)
     detail = by_name(verify(source_db, out2, policy))["leak scan, cells"].detail
     assert "not scanned" in detail
+
+
+def test_emails_differing_only_in_case_do_not_fail_collision_check(tmp_path):
+    from privacy_exporter.policy import parse_policy
+
+    src = tmp_path / "s.duckdb"
+    con = duckdb.connect(str(src))
+    con.execute("CREATE TABLE t (email VARCHAR)")
+    con.execute("INSERT INTO t VALUES ('Ann@Mail.Example.com'), (' ann@mail.example.com ')")
+    con.close()
+    pol = parse_policy({"tables": {"t": {"columns": {"email": {"rule": "email"}}}}})
+    out = tmp_path / "o.duckdb"
+    export(src, out, pol, KEY)
+    checks = verify(src, out, pol)
+    assert by_name(checks)["no pseudonym collisions"].passed

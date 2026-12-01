@@ -104,6 +104,11 @@ def relation_problems(schema: Schema, policy: Policy) -> list[str]:
                 f"relation {rel.label()}: both columns must be 'keep' or 'pseudonym' with the "
                 f"same namespace, otherwise joins break (found {child.kind} / {parent.kind})"
             )
+        elif child.params.get("prefix", "") != parent.params.get("prefix", ""):
+            problems.append(
+                f"relation {rel.label()}: both pseudonym columns must use the same prefix, "
+                "otherwise joins break"
+            )
     return problems
 
 

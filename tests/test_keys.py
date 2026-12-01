@@ -44,3 +44,11 @@ def test_pseudonym_is_deterministic_and_keyed():
 
 def test_pseudonym_length_and_empty_string():
     assert len(pseudonym(b"k" * 20, "n", "", 12)) == 12
+
+
+def test_pseudonym_known_answer():
+    # Pins the construction HMAC-SHA256(key, namespace NUL value), hex. Computed outside
+    # the package with hmac/hashlib, so a change in the construction fails this test.
+    full = "5b29fd207df3c75e01c6e43aa2d0729912856f04e98d5917ebb29d241f9d43ba"
+    assert pseudonym(b"known-answer-test-key-0001", "customer", "100001", 64) == full
+    assert pseudonym(b"known-answer-test-key-0001", "customer", "100001") == full[:16]

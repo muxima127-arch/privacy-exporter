@@ -11,6 +11,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import duckdb
+
 from . import __version__
 from .errors import KeyMaterialError, PolicyError, PolicyViolation, PrivacyExporterError
 from .exporter import check_source, export
@@ -96,6 +98,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _blocked(exc)
     except (KeyMaterialError, PolicyError, PrivacyExporterError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except (duckdb.Error, OSError) as exc:
+        # A missing, corrupt or unwritable database is a usage error (3), not a failed
+        # verification (1). Only the first line is shown, so no traceback and no long paths.
+        first = (str(exc).splitlines() or [type(exc).__name__])[0]
+        print(f"error: cannot use database file: {first}", file=sys.stderr)
         return EXIT_USAGE
 
 

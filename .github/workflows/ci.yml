@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -32,3 +35,12 @@ jobs:
           uv run python demo/make_demo_db.py demo/work/shop.duckdb
           uv run privacy-exporter export --db demo/work/shop.duckdb --policy demo/policy.toml --out demo/work/masked.duckdb --csv-dir demo/work/csv
           uv run privacy-exporter verify --db demo/work/shop.duckdb --policy demo/policy.toml --out demo/work/masked.duckdb --csv-dir demo/work/csv
+      - name: "Demo: a new column must block the export (exit 2)"
+        env:
+          PRIVACY_EXPORTER_KEY: ci-only-synthetic-key-0123456789
+        run: |
+          uv run python demo/make_demo_db.py demo/work/shop_v2.duckdb --with-new-column
+          code=0
+          uv run privacy-exporter export --db demo/work/shop_v2.duckdb --policy demo/policy.toml --out demo/work/v2_masked.duckdb || code=$?
+          test "$code" -eq 2
+          test ! -e demo/work/v2_masked.duckdb
